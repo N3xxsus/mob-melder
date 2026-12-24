@@ -14,6 +14,8 @@ import net.minecraft.network.chat.Component;
 public class EditScreen extends Screen {
 	private static final String EXAMPLE_INFO = "100 63 -200 (12 m)";
 	private boolean dragging;
+	private static final int RADIUS = 40;
+	private boolean draggingWheel;
 	private boolean waitingForKey;
 	private Button keyButton;
 	private double grabX;
@@ -26,7 +28,7 @@ public class EditScreen extends Screen {
 	@Override
 	protected void init() {
 		Config config = HuehnerReiterMelderClient.config;
-		int left = width / 2 - 100;
+		int left = width / 2 - 150;
 		int top = height / 2 - 40;
 
 		addRenderableWidget(textField(left, top + 36, config.textBaby, value -> config.textBaby = value));
@@ -43,6 +45,22 @@ public class EditScreen extends Screen {
 			waitingForKey = true;
 			button.setMessage(Component.literal("Neue Taste drücken (Esc = abbrechen)"));
 		}).bounds(left, top + 88, 200, 20).build());
+
+		addRenderableWidget(new Slider(left, top + 112, 200, (config.scale - 0.5) / 2.5,
+				value -> "Größe: " + Math.round((0.5 + value * 2.5) * 100) + " %",
+				value -> config.scale = 0.5 + value * 2.5));
+
+		Slider brightness = addRenderableWidget(new Slider(wheelX() - 45, wheelY() + RADIUS + 8, 90,
+				config.brightness,
+				value -> "Hell: " + Math.round(value * 100) + " %",
+				value -> {
+					config.brightness = value;
+					config.customColor = true;
+				}));
+
+		addRenderableWidget(Button.builder(Component.literal("Standard"), button -> {
+			config.customColor = false;
+		}).bounds(brightness.getX(), brightness.getY() + 24, 90, 20).build());
 	}
 
 	private static Component keyLabel() {
@@ -64,6 +82,44 @@ public class EditScreen extends Screen {
 		return true;
 	}
 
+	private int wheelX() {
+		return width / 2 + 105;
+	}
+
+	private int wheelY() {
+		return height / 2 - 6;
+	}
+
+	private void drawWheel(GuiGraphics graphics) {
+		Config config = HuehnerReiterMelderClient.config;
+		for (int dx = -RADIUS; dx < RADIUS; dx += 2) {
+			for (int dy = -RADIUS; dy < RADIUS; dy += 2) {
+				double distance = Math.hypot(dx + 1, dy + 1);
+				if (distance <= RADIUS) {
+					double hue = (Math.atan2(dy + 1, dx + 1) / (2 * Math.PI) + 1) % 1;
+					graphics.fill(wheelX() + dx, wheelY() + dy, wheelX() + dx + 2, wheelY() + dy + 2,
+							0xFF000000 | NotificationBox.hsv(hue, distance / RADIUS, 1.0));
+				}
+			}
+		}
+		if (config.customColor) {
+			double angle = config.hue * 2 * Math.PI;
+			int x = wheelX() + (int) Math.round(Math.cos(angle) * config.saturation * RADIUS);
+			int y = wheelY() + (int) Math.round(Math.sin(angle) * config.saturation * RADIUS);
+			graphics.fill(x - 3, y - 3, x + 3, y + 3, 0xFF000000);
+			graphics.fill(x - 2, y - 2, x + 2, y + 2, 0xFFFFFFFF);
+		}
+	}
+
+	private void pickColor(double mouseX, double mouseY) {
+		Config config = HuehnerReiterMelderClient.config;
+		double dx = mouseX - wheelX();
+		double dy = mouseY - wheelY();
+		config.hue = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1;
+		config.saturation = Math.min(1.0, Math.hypot(dx, dy) / RADIUS);
+		config.customColor = true;
+	}
+
 	private EditBox textField(int x, int y, String value, java.util.function.Consumer<String> onChange) {
 		EditBox box = new EditBox(font, x, y, 200, 20, Component.literal("Meldungstext"));
 		box.setMaxLength(60);
@@ -78,11 +134,14 @@ public class EditScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		// Box zuerst zeichnen, damit sie die Bedienelemente nicht verdeckt
+		NotificationBox.draw(graphics, HuehnerReiterMelderClient.config.textBaby, EXAMPLE_INFO);
 		super.render(graphics, mouseX, mouseY, delta);
+		drawWheel(graphics);
+		graphics.drawCenteredString(font, "Farbe", wheelX(), wheelY() - RADIUS - 12, 0xFFFFFFFF);
 		int top = height / 2 - 40;
 		graphics.drawCenteredString(font, "Die Box mit der Maus an die gewünschte Stelle ziehen", width / 2, top - 28, 0xFFFFFFFF);
-		graphics.drawString(font, "Meldungstext", width / 2 - 100, top + 26, 0xFFAAAAAA, true);
-		NotificationBox.draw(graphics, HuehnerReiterMelderClient.config.textBaby, EXAMPLE_INFO);
+		graphics.drawString(font, "Meldungstext", width / 2 - 150, top + 26, 0xFFAAAAAA, true);
 	}
 
 	@Override
@@ -90,25 +149,38 @@ public class EditScreen extends Screen {
 		Config config = HuehnerReiterMelderClient.config;
 		int boxWidth = NotificationBox.width(config.textBaby, EXAMPLE_INFO);
 		int x = NotificationBox.position(config.x, width, boxWidth);
-		int y = NotificationBox.position(config.y, height, NotificationBox.HEIGHT);
+		int y = NotificationBox.position(config.y, height, NotificationBox.height());
+		// Farbkreis und Knoepfe haben Vorrang vor der Box
+		if (event.button() == 0 && Math.hypot(event.x() - wheelX(), event.y() - wheelY()) <= RADIUS) {
+			draggingWheel = true;
+			pickColor(event.x(), event.y());
+			return true;
+		}
+		if (super.mouseClicked(event, doubleClick)) {
+			return true;
+		}
 		if (event.button() == 0 && event.x() >= x && event.x() < x + boxWidth
-				&& event.y() >= y && event.y() < y + NotificationBox.HEIGHT) {
+				&& event.y() >= y && event.y() < y + NotificationBox.height()) {
 			dragging = true;
 			grabX = event.x() - x;
 			grabY = event.y() - y;
 			return true;
 		}
-		return super.mouseClicked(event, doubleClick);
+		return false;
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (draggingWheel) {
+			pickColor(event.x(), event.y());
+			return true;
+		}
 		if (!dragging) {
 			return super.mouseDragged(event, dx, dy);
 		}
 		Config config = HuehnerReiterMelderClient.config;
 		int freeX = Math.max(1, width - NotificationBox.width(config.textBaby, EXAMPLE_INFO));
-		int freeY = Math.max(1, height - NotificationBox.HEIGHT);
+		int freeY = Math.max(1, height - NotificationBox.height());
 		config.x = Math.clamp((event.x() - grabX) / freeX, 0.0, 1.0);
 		config.y = Math.clamp((event.y() - grabY) / freeY, 0.0, 1.0);
 		return true;
@@ -117,6 +189,7 @@ public class EditScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = false;
+		draggingWheel = false;
 		return super.mouseReleased(event);
 	}
 

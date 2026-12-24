@@ -10,7 +10,7 @@ import java.util.List;
 /** Zeichnet das Textfeld. */
 public final class NotificationBox {
 	private static final int PADDING = 5;
-	public static final int HEIGHT = 2 * PADDING + 20;
+	private static final int BASE_HEIGHT = 2 * PADDING + 20;
 
 	private NotificationBox() {
 	}
@@ -58,7 +58,29 @@ public final class NotificationBox {
 
 	public static int width(String title, String info) {
 		Font font = Minecraft.getInstance().font;
+		return (int) Math.ceil(baseWidth(font, title, info) * PilzkuhMelderClient.config.scale);
+	}
+
+	/** Hoehe auf dem Bildschirm, mit eingestellter Groesse. */
+	public static int height() {
+		return (int) Math.ceil(BASE_HEIGHT * PilzkuhMelderClient.config.scale);
+	}
+
+	private static int baseWidth(Font font, String title, String info) {
 		return Math.max(font.width(title), font.width(info)) + 2 * PADDING;
+	}
+
+	/** Farbe aus Farbton, Saettigung und Helligkeit (jeweils 0 bis 1), ohne Deckkraft. */
+	public static int hsv(double hue, double saturation, double value) {
+		return (channel(5, hue, saturation, value) << 16)
+				| (channel(3, hue, saturation, value) << 8)
+				| channel(1, hue, saturation, value);
+	}
+
+	private static int channel(int offset, double hue, double saturation, double value) {
+		double k = (offset + hue * 6) % 6;
+		double part = Math.max(0, Math.min(1, Math.min(k, 4 - k)));
+		return (int) Math.round(255 * value * (1 - saturation * part));
 	}
 
 	/** Linke Kante bzw. Oberkante aus dem gespeicherten Anteil. */
@@ -69,13 +91,34 @@ public final class NotificationBox {
 	public static void draw(GuiGraphics graphics, String title, String info) {
 		Config config = PilzkuhMelderClient.config;
 		Font font = Minecraft.getInstance().font;
-		int width = width(title, info);
-		int x = position(config.x, graphics.guiWidth(), width);
-		int y = position(config.y, graphics.guiHeight(), HEIGHT);
+		int width = baseWidth(font, title, info);
+		int x = position(config.x, graphics.guiWidth(), width(title, info));
+		int y = position(config.y, graphics.guiHeight(), height());
 
-		graphics.fill(x, y, x + width, y + HEIGHT, 0xC0101020);
-		graphics.fill(x, y, x + 2, y + HEIGHT, 0xFF5555FF);
-		graphics.drawString(font, title, x + PADDING, y + PADDING, 0xFF8899FF, true);
-		graphics.drawString(font, info, x + PADDING, y + PADDING + 11, 0xFFCCCCCC, true);
+		int background = 0xC0101020;
+		int stripe = 0xFF5555FF;
+		int titleColor = 0xFF8899FF;
+		int infoColor = 0xFFCCCCCC;
+		boolean shadow = true;
+		if (config.customColor) {
+			int rgb = hsv(config.hue, config.saturation, config.brightness);
+			// Helle Box bekommt dunkle Schrift, damit man sie lesen kann
+			boolean light = 0.299 * (rgb >> 16 & 255) + 0.587 * (rgb >> 8 & 255) + 0.114 * (rgb & 255) > 140;
+			background = 0xE0000000 | rgb;
+			stripe = light ? 0xFF000000 : 0xFFFFFFFF;
+			titleColor = stripe;
+			infoColor = light ? 0xFF222222 : 0xFFDDDDDD;
+			shadow = !light;
+		}
+
+		graphics.pose().pushMatrix();
+		graphics.pose().translate((float) x, (float) y);
+		graphics.pose().scale((float) config.scale, (float) config.scale);
+
+		graphics.fill(0, 0, width, BASE_HEIGHT, background);
+		graphics.fill(0, 0, 2, BASE_HEIGHT, stripe);
+		graphics.drawString(font, title, PADDING, PADDING, titleColor, shadow);
+		graphics.drawString(font, info, PADDING, PADDING + 11, infoColor, shadow);
+		graphics.pose().popMatrix();
 	}
 }
