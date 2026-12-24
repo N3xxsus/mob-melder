@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -17,6 +18,9 @@ public class Momentum implements ModInitializer {
 	public static final Identifier SPEED_ID = Identifier.fromNamespaceAndPath("momentum", "speed");
 	public static final Identifier STEP_ID = Identifier.fromNamespaceAndPath("momentum", "step");
 	private static final double NORMAL_STEP = 0.6;
+	// Tempo-Bonus in Prozent und die dazugehoerige Stufenhoehe, dazwischen gleitend
+	private static final double[] STEP_SPEED = {0, 100, 200, 400, 600, 800, 1000, 2000, 3000, 4000, 5000};
+	private static final double[] STEP_HEIGHT = {NORMAL_STEP, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 	public static Settings settings;
 
 	private static final Map<UUID, State> STATES = new HashMap<>();
@@ -50,12 +54,12 @@ public class Momentum implements ModInitializer {
 		state.z = player.getZ();
 
 		// Tod und Zuschauermodus setzen alles zurueck
-		if (!player.isAlive() || player.isSpectator()) {
+		if (!settings.enabled || !player.isAlive() || player.isSpectator()) {
 			state.bonus = 0;
 			state.idleTicks = 0;
 		} else {
-			// Spruenge ueber 20 Bloecke pro Tick sind Teleports, Fahrzeuge zaehlen nicht
-			boolean moving = state.started && moved > 0.03 && moved < 20 && !player.isPassenger();
+			// Fahrzeuge zaehlen nicht
+			boolean moving = state.started && moved > 0.03 && !player.isPassenger();
 			// 30 Sekunden sind 600 Ticks
 			if (moving) {
 				state.idleTicks = 0;
@@ -68,15 +72,32 @@ public class Momentum implements ModInitializer {
 		state.bonus = Math.max(0, Math.min(settings.maxBonus, state.bonus));
 
 		double used = state.bonus * settings.usage / 100.0;
+		Input input = player.getLastClientInput();
+		boolean diagonal = input.forward() != input.backward() && input.left() != input.right();
+		if (diagonal) {
+			used *= 1 + settings.diagonalBoost / 100.0;
+		}
 		// auf 0,1 % gerundet, damit nicht jeden Tick ein Update verschickt wird
 		apply(player.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_ID,
 				Math.round(used * 10) / 1000.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
-		int full = Math.max(settings.stepFull, settings.stepStart + 1);
-		double share = Math.max(0, Math.min(1, (used - settings.stepStart) / (full - settings.stepStart)));
-		double extra = share * Math.max(0, settings.maxStep - NORMAL_STEP);
 		apply(player.getAttribute(Attributes.STEP_HEIGHT), STEP_ID,
-				Math.round(extra * 10) / 10.0, AttributeModifier.Operation.ADD_VALUE);
+				stepHeight(used) - NORMAL_STEP, AttributeModifier.Operation.ADD_VALUE);
+	}
+
+	/** Stufenhoehe zum Tempo-Bonus, in 0,1er-Schritten, hoechstens 10. */
+	static double stepHeight(double bonus) {
+		int last = STEP_SPEED.length - 1;
+		if (bonus >= STEP_SPEED[last]) {
+			return STEP_HEIGHT[last];
+		}
+		int i = 0;
+		while (bonus >= STEP_SPEED[i + 1]) {
+			i++;
+		}
+		double share = (bonus - STEP_SPEED[i]) / (STEP_SPEED[i + 1] - STEP_SPEED[i]);
+		double height = STEP_HEIGHT[i] + share * (STEP_HEIGHT[i + 1] - STEP_HEIGHT[i]);
+		return Math.floor(height * 10 + 1.0e-6) / 10.0;
 	}
 
 	private static void apply(AttributeInstance attribute, Identifier id, double amount,
