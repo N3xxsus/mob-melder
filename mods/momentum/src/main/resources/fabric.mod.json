@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "momentum",
+	"version": "${version}",
+	"name": "Momentum",
+	"description": "Je laenger du in Bewegung bist, desto schneller wirst du.",
+	"license": "CC0-1.0",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["de.momentum.Momentum"],
+		"client": ["de.momentum.client.MomentumClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

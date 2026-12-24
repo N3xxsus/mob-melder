@@ -22,3 +22,5 @@ include 'diamonstermelder'
 project(':diamonstermelder').projectDir = file('mods/diamonstermelder')
 include 'huehnerreitermelder'
 project(':huehnerreitermelder').projectDir = file('mods/huehnerreitermelder')
+include 'momentum'
+project(':momentum').projectDir = file('mods/momentum')
