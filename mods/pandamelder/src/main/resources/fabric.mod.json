@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "pandamelder",
+	"version": "${version}",
+	"name": "Brauner-Baby-Panda-Melder",
+	"description": "Meldet: Braunes Baby-Panda!",
+	"license": "CC0-1.0",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["de.pandamelder.PandaMelderClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

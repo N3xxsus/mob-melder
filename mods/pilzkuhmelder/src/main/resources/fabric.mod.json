@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "pilzkuhmelder",
+	"version": "${version}",
+	"name": "Braune-Baby-Pilzkuh-Melder",
+	"description": "Meldet: Braune Baby-Pilzkuh!",
+	"license": "CC0-1.0",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["de.pilzkuhmelder.PilzkuhMelderClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

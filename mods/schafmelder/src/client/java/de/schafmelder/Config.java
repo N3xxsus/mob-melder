@@ -1,0 +1,44 @@
+package de.schafmelder;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Einstellungen, gespeichert in config/schafmelder.json. */
+public class Config {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("schafmelder.json");
+
+	// Position als Anteil des freien Platzes: 0 = links/oben, 1 = rechts/unten
+	public double x = 1.0;
+	public double y = 0.52;
+	public boolean sound = true;
+	public String textAdult = "Pinkes Baby-Schaf!";
+	public String textBaby = "Pinkes Baby-Schaf!";
+
+	public static Config load() {
+		if (Files.exists(FILE)) {
+			try {
+				Config config = GSON.fromJson(Files.readString(FILE), Config.class);
+				if (config != null && config.textAdult != null && config.textBaby != null) {
+					return config;
+				}
+			} catch (IOException | RuntimeException e) {
+				System.err.println("[schafmelder] Konfiguration nicht lesbar: " + e);
+			}
+		}
+		return new Config();
+	}
+
+	public void save() {
+		try {
+			Files.writeString(FILE, GSON.toJson(this));
+		} catch (IOException e) {
+			System.err.println("[schafmelder] Konfiguration nicht speicherbar: " + e);
+		}
+	}
+}

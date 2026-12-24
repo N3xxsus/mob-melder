@@ -1,0 +1,24 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+// Should match your modid
+rootProject.name = 'axolotlmelder'
+
+include 'pandamelder'
+project(':pandamelder').projectDir = file('mods/pandamelder')
+include 'pilzkuhmelder'
+project(':pilzkuhmelder').projectDir = file('mods/pilzkuhmelder')
+include 'schafmelder'
+project(':schafmelder').projectDir = file('mods/schafmelder')
+include 'diamonstermelder'
+project(':diamonstermelder').projectDir = file('mods/diamonstermelder')
+include 'huehnerreitermelder'
+project(':huehnerreitermelder').projectDir = file('mods/huehnerreitermelder')

@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "axolotlmelder",
+	"version": "${version}",
+	"name": "Blaues-Axolotl-Melder",
+	"description": "Meldet blaue Axolotl und blaue Baby-Axolotl mit einem verschiebbaren Textfeld.",
+	"license": "CC0-1.0",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["de.axolotlmelder.AxolotlMelderClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
